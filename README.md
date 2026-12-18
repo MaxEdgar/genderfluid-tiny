@@ -129,7 +129,7 @@ Hashing trick (524,288-dim feature vector)
   |
 Logistic regression (3 classes)
   |
-Sigmoid calibration
+Temperature scaling
   |
 Output: girl-associated / boy-associated / uncertain
 ```

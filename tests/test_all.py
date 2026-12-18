@@ -486,8 +486,11 @@ class TestRealModelGuards:
         res = self.model.predict("Mar\u00eda")
         plain = self.model.predict("Maria")
         assert res["classification"] == plain["classification"] == "girl-associated"
-        assert res["confidence"] == "high"
-        assert res["girl_associated_probability"] > 0.9
+        # Same verdict as the plain spelling; calibrated probabilities make
+        # the absolute confidence label lower than the old 1.0 outputs.
+        assert res["confidence"] == plain["confidence"]
+        assert res["girl_associated_probability"] == plain["girl_associated_probability"]
+        assert res["girl_associated_probability"] > 0.5
 
     def test_accent_fold_does_not_rescue_unknown(self):
         # Folding is a second chance on the plain spelling, not a
