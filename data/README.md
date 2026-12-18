@@ -4,7 +4,7 @@
 
 | Source | Country | Coverage | License/terms |
 |--------|---------|----------|---------------|
-| U.S. Social Security Administration baby names | United States | 1880-2020, names with 5+ occurrences | Public domain (U.S. government work) |
+| U.S. Social Security Administration baby names | United States | 1880-2025, names with 5+ occurrences | Public domain (U.S. government work) |
 | U.S. Census Bureau 2020 first names | United States | 2020, frequently occurring first names by sex | Public domain (U.S. government work) |
 | INSEE "Base prénoms" | France | 1900-2024 | Open License 2.0 (Etalab) |
 | INE name statistics | Spain | Padron, names with 20+ holders | Reuse permitted with attribution |
@@ -18,9 +18,11 @@
 `python fetch_multinational_data.py`
 
 1. Downloads the INSEE parquet from data.gouv.fr (cached in `data/raw/`).
-2. Tries the full official SSA `names.zip` (all years, ~1M unique spellings;
-   cached in `data/raw/ssa_names.zip`). Falls back to the aggregated local
-   SSA file if the download fails.
+2. Tries the full official SSA `names.zip` (all years, names with 5+
+   occurrences per year; cached in `data/raw/ssa_names.zip`). ssa.gov blocks
+   automated requests (HTTP 403), so it falls back to the Internet Archive's
+   snapshot of the same official file, then to the aggregated local SSA
+   file.
 3. Parses the local Census file.
 4. Downloads the Japan Meiji Yasuda name index and reads the China MPS
    name lists embedded in the fetcher.

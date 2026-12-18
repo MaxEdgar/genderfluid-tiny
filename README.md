@@ -8,9 +8,9 @@
 
 [![PyPI version](https://img.shields.io/pypi/v/genderfluid-tiny.svg)](https://pypi.org/project/genderfluid-tiny/)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-[![Tests](https://img.shields.io/badge/tests-39%20passed-brightgreen.svg)](tests/)
+[![Tests](https://img.shields.io/badge/tests-54%20passed-brightgreen.svg)](tests/)
 [![License](https://img.shields.io/badge/license-Polyform%20NC-gray.svg)](LICENSE)
-[![Model size](https://img.shields.io/badge/model-6.0%20MB-brightgreen.svg)](models/)
+[![Model size](https://img.shields.io/badge/model-14%20MB-brightgreen.svg)](models/)
 
 ---
 
@@ -20,7 +20,7 @@
 
 ## What is genderfluid-tiny?
 
-genderfluid-tiny is a lightweight Python library that predicts whether a name is statistically associated with feminine or masculine naming conventions. It uses a character n-gram classifier trained on 204,234 real names from U.S. Social Security Administration data (1880-2020), U.S. Census 2020, French INSEE first-name statistics (1900-2024), Spanish INE name statistics, Swedish official name lists, the Polish PESEL register, Japanese newborn surveys, and Chinese government name reports - over 1 billion recorded births in total.
+genderfluid-tiny is a lightweight Python library that predicts whether a name is statistically associated with feminine or masculine naming conventions. It uses a character n-gram classifier trained on 209,015 real names from U.S. Social Security Administration data (1880-2025), U.S. Census 2020, French INSEE first-name statistics (1900-2024), Spanish INE name statistics, Swedish official name lists, the Polish PESEL register, Japanese newborn surveys, and Chinese government name reports - over 1.01 billion recorded births in total.
 
 Unlike API-based gender detection services, genderfluid-tiny runs entirely offline. No data leaves your machine. No API key required. The entire model is 14 MB (6 MB of weights plus an 8 MB vocabulary filter used to flag out-of-vocabulary names as `uncertain`).
 
@@ -28,7 +28,7 @@ Unlike API-based gender detection services, genderfluid-tiny runs entirely offli
 |----------|-------|
 | Architecture | Character n-gram + logistic regression |
 | Model size | 14 MB |
-| Training data | 204,234 names (SSA + Census + INSEE + Spain + Sweden + Poland + Japan + China) |
+| Training data | 209,015 names (SSA + Census + INSEE + Spain + Sweden + Poland + Japan + China) |
 | Inference | CPU only, numpy only (no sklearn/scipy) |
 | Internet | Not required |
 | License | Polyform Noncommercial |
@@ -138,17 +138,17 @@ The classifier extracts character-level patterns from names. Names ending in `-a
 
 ## Accuracy
 
-Tested on held-out test data (15,977 names, none seen in training):
+Tested on held-out test data (16,354 names, none seen in training):
 
 | Metric | Value |
 |--------|-------|
 | Accuracy | 85.4% |
-| Macro F1 | 0.703 |
+| Macro F1 | 0.701 |
 | Girl-associated F1 | 0.915 |
 | Boy-associated F1 | 0.875 |
-| Uncertain F1 | 0.318 |
+| Uncertain F1 | 0.313 |
 
-On the previous release's test set (14,587 names) the v2.0.0 model scores 85.7%, so adding Poland did not regress existing coverage. Accuracy varies by cultural context.
+On the previous release's test split the v2.0.1 model scores 85.5%, so extending SSA coverage to 2025 did not regress existing accuracy. Accuracy varies by cultural context.
 
 ## Benchmark
 
@@ -179,7 +179,7 @@ Run `genderfluid benchmark` on your own hardware.
 
 Built from real public data:
 
-1. **U.S. Social Security Administration** baby names (1880-2020): 100,364 unique names
+1. **U.S. Social Security Administration** baby names (1880-2025): 105,966 unique names
 2. **U.S. Census Bureau** 2020 Census first names: 53,616 unique names
 3. **France INSEE** first names (1900-2024): 48,506 unique names
 4. **Spain INE** first names by birth decade: 62,444 unique names
@@ -188,7 +188,7 @@ Built from real public data:
 7. **China** Ministry of Public Security name reports: 60 official given names
 8. **Sweden** official name statistics (isoF): 224 unique names
 
-Combined: 204,234 unique names (over 1 billion recorded births). Names with 85%+ statistical association are labeled `girl-associated` or `boy-associated`. Below that threshold: `uncertain`.
+Combined: 209,015 unique names (over 1.01 billion recorded births). Names with 85%+ statistical association are labeled `girl-associated` or `boy-associated`. Below that threshold: `uncertain`.
 
 ## Training from source
 
@@ -258,11 +258,11 @@ All inference runs locally. Names are not transmitted to any external service. L
 
 ### What data is it trained on?
 
-204,234 unique names from U.S. SSA baby names (1880-2020), U.S. Census 2020, French INSEE first names (1900-2024), Spanish INE name statistics, Swedish official name lists, the Polish PESEL register, Japanese newborn surveys, and Chinese government name reports - over 1 billion recorded births.
+209,015 unique names from U.S. SSA baby names (1880-2025), U.S. Census 2020, French INSEE first names (1900-2024), Spanish INE name statistics, Swedish official name lists, the Polish PESEL register, Japanese newborn surveys, and Chinese government name reports - over 1.01 billion recorded births.
 
 ### How accurate is it?
 
-85.4% accuracy on held-out test data (macro F1 0.703). Girl-associated names: 92% F1. Boy-associated names: 88% F1. Uncertain/ambiguous names: 32% F1.
+85.4% accuracy on held-out test data (macro F1 0.701). Girl-associated names: 92% F1. Boy-associated names: 88% F1. Uncertain/ambiguous names: 31% F1.
 
 ### Does it work offline?
 
@@ -295,7 +295,7 @@ genderfluid-tiny/
 ├── data/                 # Training dataset
 ├── models/               # Trained model
 ├── native/               # C++ inference (optional)
-├── tests/                # 39 tests
+├── tests/                # 54 tests
 ├── pyproject.toml        # Package config
 └── README.md
 ```

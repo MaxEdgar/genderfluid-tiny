@@ -312,8 +312,8 @@
         </div>
         <div class="stats">
             <div class="stat"><strong data-count="14.0" data-suffix=" MB" data-decimal="1">0 MB</strong><span>Model</span></div>
-            <div class="stat"><strong data-count="4.4" data-suffix=" ms" data-decimal="1">0 ms</strong><span>Prediction</span></div>
-            <div class="stat"><strong data-count="140" data-suffix="K">0K</strong><span>Names trained</span></div>
+            <div class="stat"><strong data-count="3.5" data-suffix=" ms" data-decimal="1">0 ms</strong><span>Prediction</span></div>
+            <div class="stat"><strong data-count="209" data-suffix="K">0K</strong><span>Names trained</span></div>
             <div class="stat"><strong data-count="0" data-suffix="">0</strong><span>API calls</span></div>
         </div>
     </section>
@@ -336,7 +336,7 @@
         associated with feminine or masculine naming conventions. It outputs
         <code>girl-associated</code>, <code>boy-associated</code>, or <code>uncertain</code>.</p>
         <div class="callout">
-            <strong>204,234 names</strong> trained from U.S. Social Security Administration (1880-2020), Census 2020, French INSEE, Spanish INE, Swedish official name lists, the Polish PESEL register, Japanese newborn surveys and Chinese government reports (1B+ births).
+            <strong>209,015 names</strong> trained from U.S. Social Security Administration (1880-2025), Census 2020, French INSEE, Spanish INE, Swedish official name lists, the Polish PESEL register, Japanese newborn surveys and Chinese government reports (1.01B+ births).
         </div>
     </section>
 
@@ -498,7 +498,7 @@ Output: girl-associated / boy-associated / uncertain</code></pre><button class="
             <div class="item"><strong>Millisecond-fast</strong><span>3.5 ms per name on a 2-core CPU.</span></div>
             <div class="item"><strong>CPU only</strong><span>No GPU. No CUDA. Works on old hardware.</span></div>
             <div class="item"><strong>Uncertain category</strong><span>Does not force binary. Ambiguous names get flagged.</span></div>
-            <div class="item"><strong>Real data</strong><span>204,234 names from SSA, Census, INSEE, Spain, Sweden, Poland, Japan and China.</span></div>
+            <div class="item"><strong>Real data</strong><span>209,015 names from SSA, Census, INSEE, Spain, Sweden, Poland, Japan and China.</span></div>
             <div class="item"><strong>Unicode support</strong><span>Handles accented characters, hanzi, hyphens, apostrophes.</span></div>
             <div class="item"><strong>Simple API</strong><span>One function call. No complex setup.</span></div>
         </div>
@@ -524,15 +524,15 @@ Output: girl-associated / boy-associated / uncertain</code></pre><button class="
     <!-- ACCURACY -->
     <section id="accuracy">
         <h2>Accuracy</h2>
-        <p>Tested on held-out test data (15,977 names, none seen in training):</p>
+        <p>Tested on held-out test data (16,354 names, none seen in training):</p>
         <table>
             <tr><th>Metric</th><th>Value</th></tr>
             <tr><td>Accuracy</td><td>85.4%</td></tr>
-            <tr><td>Macro F1</td><td>0.703</td></tr>
+            <tr><td>Macro F1</td><td>0.701</td></tr>
             <tr><td>Girl-associated F1</td><td>0.915</td></tr>
             <tr><td>Boy-associated F1</td><td>0.875</td></tr>
-            <tr><td>Uncertain F1</td><td>0.318</td></tr>
-            <tr><td>Calibration error</td><td>0.075</td></tr>
+            <tr><td>Uncertain F1</td><td>0.313</td></tr>
+            <tr><td>Calibration error</td><td>0.073</td></tr>
         </table>
         <p>Primarily U.S./European training data with growing Asian coverage.
         Accuracy varies by cultural context.</p>
@@ -581,15 +581,16 @@ Output: girl-associated / boy-associated / uncertain</code></pre><button class="
         <p>Optional fields: <code>weight</code>, <code>country</code>, <code>language</code>, <code>year</code>.</p>
         <p>Training data sources:</p>
         <ul>
-            <li>U.S. Social Security Administration baby names (1880-2020): 100,364 unique names</li>
+            <li>U.S. Social Security Administration baby names (1880-2025): 105,966 unique names</li>
             <li>U.S. Census Bureau 2020 Census first names: 53,616 unique names</li>
             <li>France INSEE first names (1900-2024): 48,506 unique names</li>
             <li>Spain INE first names by birth decade: 62,444 unique names</li>
+            <li>Poland PESEL register (living people's first names): 58,106 unique names</li>
             <li>Japan Meiji Yasuda newborn-name surveys: 2,387 unique kanji names</li>
             <li>China Ministry of Public Security name reports: 60 official given names</li>
             <li>Sweden official name statistics (isoF): 224 unique names</li>
         </ul>
-        <p>Combined: 204,234 unique names across all sources.</p>
+        <p>Combined: 209,015 unique names across all sources.</p>
         <p>Names with 85%+ statistical association are labeled
         <code>girl-associated</code> or <code>boy-associated</code>.
         Below that threshold: <code>uncertain</code>.</p>
