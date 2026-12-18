@@ -116,6 +116,8 @@ def main():
         "test_ece": test_metrics["calibration_error"],
         "test_per_class_f1": test_metrics["per_class_f1"],
         "class_weights_used": True,
+        "temperature": float(getattr(clf, "temperature", 1.0)),
+        "min_confidence": float(clf.min_confidence),
     }
 
     if model_out:

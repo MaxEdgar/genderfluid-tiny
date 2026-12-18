@@ -104,6 +104,38 @@ def model_size_bytes(path):
     return os.path.getsize(path)
 
 
+def choose_min_confidence(proba, y_true):
+    """Pick the max-probability threshold that maximises macro F1.
+
+    ``NameClassifier.predict`` labels a row "uncertain" when its top
+    probability is below ``min_confidence``. Calibrated probabilities sit on
+    a different scale than the old overconfident ones, so the threshold is
+    tuned on held-out validation data instead of using a fixed 0.70 rule.
+    """
+    proba = np.asarray(proba)
+    y_true = np.asarray(y_true)
+    argmax = proba.argmax(axis=1)
+    maxp = proba.max(axis=1)
+    uncertain_idx = LABELS.index("uncertain")
+    best_thr, best_f1 = 0.0, -1.0
+    for thr in np.arange(0.05, 0.96, 0.01):
+        pred = argmax.copy()
+        pred[maxp < thr] = uncertain_idx
+        f1s = []
+        for c in range(len(LABELS)):
+            tp = np.sum((pred == c) & (y_true == c))
+            fp = np.sum((pred == c) & (y_true != c))
+            fn = np.sum((pred != c) & (y_true == c))
+            precision = tp / (tp + fp) if (tp + fp) else 0.0
+            recall = tp / (tp + fn) if (tp + fn) else 0.0
+            f1s.append(2 * precision * recall / (precision + recall)
+                       if (precision + recall) else 0.0)
+        macro_f1 = float(np.mean(f1s))
+        if macro_f1 > best_f1:
+            best_f1, best_thr = macro_f1, float(thr)
+    return best_thr
+
+
 def train_single_config(train_names, train_labels, train_weights,
                         val_names, val_labels, val_weights,
                         dims, ngram_range, C, solver):
@@ -116,9 +148,16 @@ def train_single_config(train_names, train_labels, train_weights,
 
     X_tr = fe.extract_batch(train_names)
     X_v = fe.extract_batch(val_names)
+    y_tr = np.array(train_labels)
+    y_v = np.array(val_labels)
 
     clf = NameClassifier(C=C, max_iter=MAX_ITER, min_confidence=0.70)
-    clf.train(X_tr, np.array(train_labels), sample_weight=np.array(train_weights))
+    # Fit temperature on the held-out validation split (not on training
+    # rows, which the model already saw and would be overconfident about).
+    clf.train(X_tr, y_tr, sample_weight=np.array(train_weights),
+              X_cal=X_v, y_cal=y_v)
+    # Threshold on calibrated probabilities, tuned on validation macro F1.
+    clf.min_confidence = choose_min_confidence(clf.predict_proba(X_v), y_v)
 
     metrics = evaluate(fe, clf, val_names, val_labels, val_weights)
 

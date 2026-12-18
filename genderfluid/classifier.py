@@ -1,9 +1,11 @@
-"""Logistic regression classifier with lightweight probability calibration.
+"""Logistic regression classifier with temperature probability calibration.
 
 The module keeps sklearn/scipy imports inside ``train()`` so that loading a
 model and running inference never imports sklearn or scipy. Inference only
-needs the stored coefficients: ``softmax(X @ coef_.T + intercept_)`` followed
-by per-class sigmoid calibration, all of which is plain numpy.
+needs the stored coefficients: ``softmax((X @ coef_.T + intercept_) / T)``,
+all of which is plain numpy. T is fitted on held-out data (temperature
+scaling). Old model files may still carry legacy per-class sigmoid (Platt)
+calibration parameters, which are applied when present.
 """
 
 import numpy as np
@@ -24,8 +26,10 @@ class NameClassifier:
     """
     Logistic regression classifier for name-gender association.
 
-    Uses lightweight sigmoid (Platt) calibration instead of
-    CalibratedClassifierCV to keep memory usage minimal.
+    Probabilities are calibrated with temperature scaling fitted on held-out
+    data (``fit_temperature``). Older model files may still carry legacy
+    per-class sigmoid (Platt) calibration parameters; those are applied when
+    non-identity so old models keep working.
     """
 
     def __init__(
@@ -33,10 +37,12 @@ class NameClassifier:
         C: float = 1.0,
         max_iter: int = 1000,
         min_confidence: float = 0.70,
+        temperature: float = 1.0,
     ):
         self.C = C
         self.max_iter = max_iter
         self.min_confidence = min_confidence
+        self.temperature = float(temperature)
         # sklearn model, set only while training (kept for introspection/tests).
         # Inference never touches it; scores come from the numpy arrays below.
         self.model: Optional[object] = None
@@ -57,8 +63,13 @@ class NameClassifier:
         X: np.ndarray,
         y: np.ndarray,
         sample_weight: Optional[np.ndarray] = None,
+        X_cal=None,
+        y_cal=None,
     ) -> None:
         """Train the classifier with all 3 classes guaranteed.
+
+        If held-out calibration data (``X_cal``, ``y_cal``) is given, a
+        temperature is fitted on it with ``fit_temperature``.
 
         sklearn/scipy are imported here so they never load on the inference path.
         """
@@ -110,42 +121,58 @@ class NameClassifier:
         prior = getattr(self.model, "class_prior_", None)
         self.class_prior_ = None if prior is None else np.asarray(prior, dtype=np.float32)
 
-        # Lightweight Platt scaling calibration on a holdout from training data
-        n = len(y_train)
-        cal_size = min(2000, n // 5)
-        idx = rng.choice(n, cal_size, replace=False)
-        X_cal, y_cal = X_train[idx], y_train[idx]
-
-        raw_proba = self.model.predict_proba(X_cal)
-        # Fit per-class sigmoid: P(y=c|raw) = sigmoid(A * logit(raw) + B)
+        # Identity per-class calibration. Old models stored a Platt sigmoid
+        # fitted on the training rows themselves, which made held-out
+        # probabilities badly overconfident (51% of test names showed 100.0%).
+        # New models use one temperature fitted on held-out data instead; the
+        # binary format is unchanged (calib_A/B stay identity and T lives in
+        # the classifier config JSON).
         self.calib_A = np.ones(NUM_CLASSES, dtype=np.float32)
         self.calib_B = np.zeros(NUM_CLASSES, dtype=np.float32)
+        self.temperature = 1.0
+        if X_cal is not None and y_cal is not None:
+            self.fit_temperature(X_cal, y_cal)
 
-        for c in range(NUM_CLASSES):
-            targets = (y_cal == c).astype(np.float32)
-            if targets.sum() < 5 or (1 - targets).sum() < 5:
-                continue
-            raw = raw_proba[:, c].clip(1e-7, 1 - 1e-7)
-            logit = np.log(raw / (1 - raw))
-            # Simple linear fit: A, B via least squares
-            # Platt scaling: minimize targets * log(sigmoid(A*l+B)) + (1-targets) * log(1-sigmoid(A*l+B))
-            # Use a robust 2-parameter fit
-            best_A, best_B = 1.0, 0.0
-            best_loss = float("inf")
-            for A_try in [0.5, 1.0, 1.5, 2.0]:
-                for B_try in [-1.0, -0.5, 0.0, 0.5, 1.0]:
-                    s = _sigmoid(A_try * logit + B_try)
-                    s = s.clip(1e-7, 1 - 1e-7)
-                    loss = -np.mean(targets * np.log(s) + (1 - targets) * np.log(1 - s))
-                    if loss < best_loss:
-                        best_loss = loss
-                        best_A, best_B = A_try, B_try
-            self.calib_A[c] = best_A
-            self.calib_B[c] = best_B
-
-        del X_cal, y_cal, raw_proba
         import gc
         gc.collect()
+
+    def fit_temperature(self, X_cal, y_cal) -> float:
+        """Fit one scalar temperature on held-out data by minimising NLL.
+
+        Temperature scaling divides the raw decision scores before softmax:
+        P = softmax(scores / T). T > 1 softens overconfident outputs and does
+        not change the argmax class. Uses golden-section search on log T, so
+        no scipy/sklearn import is needed.
+        """
+        y_cal = np.asarray(y_cal, dtype=int)
+        if len(y_cal) < 20:
+            return 1.0
+        scores = self._decision_scores(X_cal).astype(np.float64)
+        rows = np.arange(len(y_cal))
+
+        def nll(log_t: float) -> float:
+            z = scores / np.exp(log_t)
+            z = z - z.max(axis=1, keepdims=True)
+            e = np.exp(z)
+            p = e / e.sum(axis=1, keepdims=True)
+            return float(-np.mean(np.log(np.clip(p[rows, y_cal], 1e-12, None))))
+
+        lo, hi = np.log(0.1), np.log(10.0)
+        phi = (np.sqrt(5.0) - 1.0) / 2.0
+        c = hi - phi * (hi - lo)
+        d = lo + phi * (hi - lo)
+        fc, fd = nll(c), nll(d)
+        for _ in range(48):
+            if fc < fd:
+                hi, d, fd = d, c, fc
+                c = hi - phi * (hi - lo)
+                fc = nll(c)
+            else:
+                lo, c, fc = c, d, fd
+                d = lo + phi * (hi - lo)
+                fd = nll(d)
+        self.temperature = float(np.exp((lo + hi) / 2.0))
+        return self.temperature
 
     # ------------------------------------------------------------------
     # Inference (numpy only; no sklearn/scipy)
@@ -183,6 +210,11 @@ class NameClassifier:
         """Apply sigmoid calibration to raw probabilities."""
         if self.calib_A is None:
             return raw_proba
+        # New models store identity calibration (probability calibration is
+        # done by temperature scaling before softmax).
+        if (np.all(self.calib_A == 1.0) and self.calib_B is not None
+                and np.all(self.calib_B == 0.0)):
+            return raw_proba
 
         calibrated = np.zeros_like(raw_proba)
         for c in range(raw_proba.shape[1]):
@@ -202,6 +234,9 @@ class NameClassifier:
             raise RuntimeError("Model not trained. Call train() first.")
 
         scores = self._decision_scores(X)
+        # Temperature scaling: T > 1 softens overconfident logits.
+        if self.temperature != 1.0:
+            scores = scores / np.float32(self.temperature)
         # Stable softmax (matches sklearn lbfgs multinomial to float precision).
         shifted = scores - scores.max(axis=1, keepdims=True)
         exp_scores = np.exp(shifted)
@@ -230,6 +265,7 @@ class NameClassifier:
             "C": self.C,
             "max_iter": self.max_iter,
             "min_confidence": self.min_confidence,
+            "temperature": self.temperature,
         }
 
     @classmethod
@@ -238,4 +274,5 @@ class NameClassifier:
             C=config.get("C", 1.0),
             max_iter=config.get("max_iter", 1000),
             min_confidence=config.get("min_confidence", 0.70),
+            temperature=float(config.get("temperature", 1.0)),
         )

@@ -1,6 +1,6 @@
 """genderfluid-tiny: Ultra-tiny name-gender association classifier."""
 
-__version__ = "2.0.1"
+__version__ = "2.0.2"
 
 
 def classify_name(name: str) -> str:
