@@ -7,7 +7,7 @@
       "unique_names": 53616
     },
     "JP_MEIJI": {
-      "unique_names": 2387
+      "unique_names": 2420
     },
     "CN_MPS": {
       "unique_names": 60
@@ -19,23 +19,23 @@
       "unique_names": 62444
     },
     "SE_ISOFF": {
-      "unique_names": 0
+      "unique_names": 224
     },
     "PL_PESEL": {
       "unique_names": 58106
     }
   },
-  "unique_names_total": 209005,
-  "total_recorded_births": 1017099886,
+  "unique_names_total": 209048,
+  "total_recorded_births": 1017255631,
   "label_counts": {
-    "girl-associated": 111258,
-    "boy-associated": 87344,
-    "uncertain": 10403
+    "girl-associated": 111272,
+    "boy-associated": 87370,
+    "uncertain": 10406
   },
   "split_sizes": {
-    "train": 176339,
-    "validation": 16313,
-    "test": 16353
+    "train": 176373,
+    "validation": 16317,
+    "test": 16358
   },
   "association_threshold": 0.85
 }
