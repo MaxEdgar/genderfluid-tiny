@@ -336,7 +336,7 @@
         associated with feminine or masculine naming conventions. It outputs
         <code>girl-associated</code>, <code>boy-associated</code>, or <code>uncertain</code>.</p>
         <div class="callout">
-            <strong>209,015 names</strong> trained from U.S. Social Security Administration (1880-2025), Census 2020, French INSEE, Spanish INE, Swedish official name lists, the Polish PESEL register, Japanese newborn surveys and Chinese government reports (1.01B+ births).
+            <strong>209,048 names</strong> trained from U.S. Social Security Administration (1880-2025), Census 2020, French INSEE, Spanish INE, Swedish official name lists, the Polish PESEL register, Japanese newborn surveys and Chinese government reports (1.01B+ births).
         </div>
     </section>
 
@@ -350,15 +350,17 @@ classify_name(<span class="s">"James"</span>)     <span class="c"># "boy-associa
 classify_name(<span class="s">"Robin"</span>)      <span class="c"># "uncertain"</span>
 
 is_girl_name(<span class="s">"Emma"</span>)       <span class="c"># True</span>
-name_probability(<span class="s">"Emma"</span>)   <span class="c"># 0.9998</span></code></pre><button class="code-copy" title="Copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div>
+name_probability(<span class="s">"Emma"</span>)   <span class="c"># 0.9569</span></code></pre><button class="code-copy" title="Copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div>
         <p>Or from the command line:</p>
 <div class="code-wrap"><pre><code><span class="p">$</span> genderfluid predict Emma
 
 Name: Emma
 
-  girl-associated  100.0%
-  boy-associated     0.0%
-  uncertain          0.0%
+  girl-associated   95.7%
+  boy-associated     0.2%
+  uncertain          4.1%
+
+  [###################-] 95.7% dominant
 
   Classification: girl-associated
   Confidence:     high</code></pre><button class="code-copy" title="Copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div>
@@ -374,17 +376,17 @@ classify_name(<span class="s">"Emma"</span>)       <span class="c"># "girl-assoc
 is_girl_name(<span class="s">"Emma"</span>)        <span class="c"># True</span>
 is_boy_name(<span class="s">"James"</span>)        <span class="c"># True</span>
 classify_name(<span class="s">"Robin"</span>)       <span class="c"># "uncertain"</span>
-name_probability(<span class="s">"Emma"</span>)    <span class="c"># 0.9998</span></code></pre><button class="code-copy" title="Copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div>
+name_probability(<span class="s">"Emma"</span>)    <span class="c"># 0.9569</span></code></pre><button class="code-copy" title="Copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div>
 
         <h3>Full result dict</h3>
 <div class="code-wrap"><pre><code><span class="k">from</span> genderfluid <span class="k">import</span> predict_name, predict_names
 
-result = predict_name(<span class="s">"Isabella"</span>)
+result = predict_name(<span class="s">"Olivia"</span>)
 <span class="c"># {</span>
-<span class="c">#   "name": "Isabella",</span>
-<span class="c">#   "girl_associated_probability": 1.0,</span>
-<span class="c">#   "boy_associated_probability": 0.0,</span>
-<span class="c">#   "uncertain_probability": 0.0,</span>
+<span class="c">#   "name": "Olivia",</span>
+<span class="c">#   "girl_associated_probability": 0.9926,</span>
+<span class="c">#   "boy_associated_probability": 0.0068,</span>
+<span class="c">#   "uncertain_probability": 0.0006,</span>
 <span class="c">#   "classification": "girl-associated",</span>
 <span class="c">#   "confidence": "high"</span>
 <span class="c"># }</span></code></pre><button class="code-copy" title="Copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div>
@@ -411,9 +413,11 @@ results = predict_names([<span class="s">"Emma"</span>, <span class="s">"James"<
 
 Name: Olivia
 
-  girl-associated  100.0%
-  boy-associated     0.0%
-  uncertain          0.0%
+  girl-associated   99.3%
+  boy-associated     0.7%
+  uncertain          0.1%
+
+  [####################] 99.3% dominant
 
   Classification: girl-associated
   Confidence:     high</code></pre><button class="code-copy" title="Copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div>
@@ -428,13 +432,13 @@ Name: Olivia
 
 Name                      Classification       Girl    Boy    Unc Confidence
 ----------------------------------------------------------------------------
-Emma                      girl-associated      100%     0%     0% high      
-James                     boy-associated         0%   100%     0% high      
-Robin                     uncertain              0%     0%   100% high      
-Max                       boy-associated         0%   100%     0% high      
-Taylor                    uncertain              1%     0%    99% high      
+Emma                      girl-associated       96%     0%     4% high      
+James                     boy-associated         1%    92%     7% high      
+Robin                     uncertain              3%    11%    86% medium    
+Max                       boy-associated         1%    95%     4% high      
+Taylor                    uncertain              8%    10%    82% medium    
 
-5 names in 44.0 ms</code></pre><button class="code-copy" title="Copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div>
+5 names in 1.9 ms</code></pre><button class="code-copy" title="Copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div>
     </section>
 
     <!-- BATCH -->
@@ -458,11 +462,11 @@ Isabella</code></pre><button class="code-copy" title="Copy"><svg viewBox="0 0 24
 
 {
   "name": "Robin",
-  "girl_associated_probability": 0.0003,
-  "boy_associated_probability": 0.0018,
-  "uncertain_probability": 0.9979,
+  "girl_associated_probability": 0.0266,
+  "boy_associated_probability": 0.1116,
+  "uncertain_probability": 0.8618,
   "classification": "uncertain",
-  "confidence": "high"
+  "confidence": "medium"
 }</code></pre><button class="code-copy" title="Copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div>
     </section>
 
@@ -498,7 +502,7 @@ Output: girl-associated / boy-associated / uncertain</code></pre><button class="
             <div class="item"><strong>Millisecond-fast</strong><span>3.5 ms per name on a 2-core CPU.</span></div>
             <div class="item"><strong>CPU only</strong><span>No GPU. No CUDA. Works on old hardware.</span></div>
             <div class="item"><strong>Uncertain category</strong><span>Does not force binary. Ambiguous names get flagged.</span></div>
-            <div class="item"><strong>Real data</strong><span>209,015 names from SSA, Census, INSEE, Spain, Sweden, Poland, Japan and China.</span></div>
+            <div class="item"><strong>Real data</strong><span>209,048 names from SSA, Census, INSEE, Spain, Sweden, Poland, Japan and China.</span></div>
             <div class="item"><strong>Unicode support</strong><span>Handles accented characters, hanzi, hyphens, apostrophes.</span></div>
             <div class="item"><strong>Simple API</strong><span>One function call. No complex setup.</span></div>
         </div>
@@ -524,17 +528,18 @@ Output: girl-associated / boy-associated / uncertain</code></pre><button class="
     <!-- ACCURACY -->
     <section id="accuracy">
         <h2>Accuracy</h2>
-        <p>Tested on held-out test data (16,354 names, none seen in training):</p>
+        <p>Tested on held-out test data (16,358 names, none seen in training):</p>
         <table>
             <tr><th>Metric</th><th>Value</th></tr>
-            <tr><td>Accuracy</td><td>85.4%</td></tr>
-            <tr><td>Macro F1</td><td>0.701</td></tr>
-            <tr><td>Girl-associated F1</td><td>0.915</td></tr>
-            <tr><td>Boy-associated F1</td><td>0.875</td></tr>
-            <tr><td>Uncertain F1</td><td>0.313</td></tr>
-            <tr><td>Calibration error</td><td>0.073</td></tr>
+            <tr><td>Accuracy</td><td>86.5%</td></tr>
+            <tr><td>Macro F1</td><td>0.716</td></tr>
+            <tr><td>Girl-associated F1</td><td>0.913</td></tr>
+            <tr><td>Boy-associated F1</td><td>0.880</td></tr>
+            <tr><td>Uncertain F1</td><td>0.356</td></tr>
+            <tr><td>Calibration error</td><td>0.009</td></tr>
         </table>
-        <p>Primarily U.S./European training data with growing Asian coverage.
+        <p>Probabilities are temperature-calibrated on the validation split.
+        Primarily U.S./European training data with growing Asian coverage.
         Accuracy varies by cultural context.</p>
     </section>
 
@@ -565,7 +570,7 @@ Output: girl-associated / boy-associated / uncertain</code></pre><button class="
         <ol>
             <li>Loads and validates the dataset</li>
             <li>Trains logistic regression with 3 classes</li>
-            <li>Calibrates probabilities with sigmoid scaling</li>
+            <li>Calibrates probabilities with temperature scaling</li>
             <li>Evaluates on the test set</li>
             <li>Saves the model to <code>models/genderfluid-tiny.bin</code></li>
         </ol>
@@ -586,11 +591,11 @@ Output: girl-associated / boy-associated / uncertain</code></pre><button class="
             <li>France INSEE first names (1900-2024): 48,506 unique names</li>
             <li>Spain INE first names by birth decade: 62,444 unique names</li>
             <li>Poland PESEL register (living people's first names): 58,106 unique names</li>
-            <li>Japan Meiji Yasuda newborn-name surveys: 2,387 unique kanji names</li>
+            <li>Japan Meiji Yasuda newborn-name surveys: 2,420 unique kanji names</li>
             <li>China Ministry of Public Security name reports: 60 official given names</li>
             <li>Sweden official name statistics (isoF): 224 unique names</li>
         </ul>
-        <p>Combined: 209,015 unique names across all sources.</p>
+        <p>Combined: 209,048 unique names across all sources.</p>
         <p>Names with 85%+ statistical association are labeled
         <code>girl-associated</code> or <code>boy-associated</code>.
         Below that threshold: <code>uncertain</code>.</p>

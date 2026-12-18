@@ -114,10 +114,20 @@ def _load_model(model_path=None, label: str = "Loading model"):
 # Output formatting
 # ---------------------------------------------------------------------------
 
+def _display_pct(value: float) -> float:
+    """Percent value for text output, capped at 99.9 so it never shows 100.0.
+
+    Calibrated probabilities can round to 100.0% at one decimal (>=99.95%).
+    The text output stops at 99.9% so it does not claim certainty; JSON output
+    keeps the unrounded probability.
+    """
+    return min(value * 100.0, 99.9)
+
+
 def format_result(result: dict, color: bool = False) -> str:
-    girl = result["girl_associated_probability"] * 100
-    boy = result["boy_associated_probability"] * 100
-    unc = result["uncertain_probability"] * 100
+    girl = _display_pct(result["girl_associated_probability"])
+    boy = _display_pct(result["boy_associated_probability"])
+    unc = _display_pct(result["uncertain_probability"])
     classification = result["classification"]
     confidence = result["confidence"]
 
@@ -163,9 +173,9 @@ def format_compare(results: list[dict], color: bool = False) -> str:
               f"{'Unc':>6} {'Confidence':<10}")
     lines = [header, "-" * len(header)]
     for r in results:
-        g = f"{r['girl_associated_probability']*100:.0f}%"
-        b = f"{r['boy_associated_probability']*100:.0f}%"
-        u = f"{r['uncertain_probability']*100:.0f}%"
+        g = f"{min(r['girl_associated_probability']*100, 99.0):.0f}%"
+        b = f"{min(r['boy_associated_probability']*100, 99.0):.0f}%"
+        u = f"{min(r['uncertain_probability']*100, 99.0):.0f}%"
         cls = r["classification"]
         if color:
             cls = _paint(cls, _CLASS_COLOR.get(cls, _C["reset"]))
