@@ -31,7 +31,7 @@ jobs:
   # data. Falls back to the committed data files if a source is unreachable.
   prepare:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
 
     steps:
       - name: Checkout
@@ -68,17 +68,22 @@ jobs:
     needs: prepare
     name: "train ${{ matrix.dims }} ${{ matrix.ngram }} C=${{ matrix.c }}"
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        dims: [262144, 524288]
+        dims: [262144, 524288, 1048576]
         ngram: ["1-6", "2-6", "2-7"]
-        c: [40.0, 80.0, 160.0]
+        c: [80.0, 160.0, 320.0]
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Use freshly prepared dataset
+        run: |
+          git fetch origin main
+          git checkout origin/main -- data/train.jsonl data/validation.jsonl data/test.jsonl data/names.jsonl data/dataset_report.json
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -116,11 +121,16 @@ jobs:
   finalize:
     needs: sweep
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Use freshly prepared dataset
+        run: |
+          git fetch origin main
+          git checkout origin/main -- data/train.jsonl data/validation.jsonl data/test.jsonl data/names.jsonl data/dataset_report.json
 
       - name: Set up Python
         uses: actions/setup-python@v5

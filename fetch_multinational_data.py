@@ -5,6 +5,8 @@ Sources:
   America:
     - U.S. Social Security Administration baby names (data/ssa_alldata.txt)
     - U.S. Census Bureau 2020 first names (data/census_2020_firstnames_sex.xlsx)
+    - IBGE 2022 Census "Nomes no Brasil" snapshot
+      (data/br_ibge_2022_names.csv.gz; official IBGE names API)
   Europe:
     - INSEE France "Base prénoms" 1900-2024 (downloaded from data.gouv.fr)
     - INE Spain "Nombres y apellidos más frecuentes" Padrón 2025 (given
@@ -13,6 +15,15 @@ Sources:
       2023-2025 with real counts (official xlsx)
     - PESEL register, Poland (full list of living people's first names
       with counts, official Ministry of Digitisation CSV)
+    - ONS England and Wales baby names 1996-2025 (all names given to 3+
+      babies per year, official xlsx)
+    - National Records of Scotland all first forenames 1974-2025 (official zip)
+    - NISRA Northern Ireland full first-forename lists 1997-2025 (official xlsx)
+    - CSO Ireland babies' names 1964-2025 snapshot
+      (data/ie_cso_names.csv.gz; official PxStat tables VSA50/VSA60)
+    - DVV Finland forename statistics 2026 (names with 5+ holders, official xlsx)
+    - Statistik Austria first names of newborns 1984-2025 (official open CSV)
+    - Statistics Norway table 10467 newborn names 1880-2025 (PxWebApi)
   Asia:
     - Meiji Yasuda Life newborn name survey, Japan (downloaded JSON)
     - Ministry of Public Security annual name reports, China (official
@@ -37,10 +48,13 @@ be added as functions that return {name: (girl_count, boy_count)}.
 import hashlib
 import json
 import os
+import re
 import sys
 import urllib.request
 
-_UA = {"User-Agent": "Mozilla/5.0 (genderfluid-tiny data fetch; research use)"}
+# Some official portals reject browser-like or custom user agents (403);
+# a curl token is accepted by all sources used here.
+_UA = {"User-Agent": "curl/8.5.0", "Accept": "*/*"}
 
 from genderfluid.preprocessing import normalize_name
 
@@ -78,6 +92,50 @@ PL_PESEL_FILES = [
     ("male", "https://api.dane.gov.pl/media/resources/20240126/8_-_Wykaz_imion_m%C4%99skich_os%C3%B3b_%C5%BCyj%C4%85cych_wg_pola_imi%C4%99_pierwsze_wyst%C4%99puj%C4%85cych_w_rejestrze_PESEL_bez_zgon%C3%B3w.csv"),
     ("female", "https://api.dane.gov.pl/media/resources/20240126/8_-_Wykaz_imion_%C5%BCe%C5%84skich_os%C3%B3b_%C5%BCyj%C4%85cych_wg_pola_imi%C4%99_pierwsze_wyst%C4%99puj%C4%85cych_w_rejestrze_PESEL_bez_zgon%C3%B3w.csv"),
 ]
+
+# United Kingdom: ONS baby names in England and Wales 1996-2025 (all names
+# given to 3 or more babies in a year, by sex; official xlsx).
+UK_ONS_URL = (
+    "https://ons.gov.uk/file?uri=/peoplepopulationandcommunity/"
+    "birthsdeathsandmarriages/livebirths/datasets/"
+    "babynamesinenglandandwalesfrom1996/1996to2025/"
+    "babynames1996to2025.xlsx"
+)
+# Scotland: National Records of Scotland, all first forenames 1974-2025 (zip
+# with full-list CSV, by year and sex).
+UK_NRS_URL = (
+    "https://nrscotland.gov.uk/media/0ytjopcq/"
+    "all-names-given-to-babies-between-1974-to-2025.zip"
+)
+# Northern Ireland: NISRA full list of first forenames 1997-2025 (xlsx).
+UK_NISRA_URL = (
+    "https://nisra.gov.uk/files/nisra/documents/2026-04/"
+    "Full_Name_List_NI_97_25.xlsx"
+)
+# Finland: DVV forename statistics (open data xlsx, names with 5+ holders
+# of the same sex).
+FI_DVV_URL = (
+    "https://avoindata.suomi.fi/data/dataset/"
+    "57282ad6-3ab1-48fb-983a-8aba5ff8d29a/resource/"
+    "08c89936-a230-42e9-a9fc-288632e234f5/download/"
+    "etunimitilasto-2026-08-04-dvv.xlsx"
+)
+# Austria: Statistik Austria open data, first names of newborns 1984-2025 by
+# year, sex and political district (semikolon-separated CSV, ~28 MB).
+AT_VORNAMEN_URL = "https://data.statistik.gv.at/data/OGDEXT_VORNAMEN_1.csv"
+# Norway: Statistics Norway table 10467, born persons by first name 1880-2025
+# (PxWebApi v2 CSV export, counts only).
+NO_SSB_URL = (
+    "https://data.ssb.no/api/pxwebapi/v2/tables/10467/data"
+    "?lang=en&valueCodes%5BFornavn%5D=*&valueCodes%5BContentsCode%5D=Personer"
+    "&valueCodes%5BTid%5D=*&outputFormat=csv&stub=Fornavn"
+)
+# Committed snapshots for official sources whose bulk endpoints are too large
+# or slow to download on every dataset build:
+#   br_ibge_2022_names.csv.gz  IBGE 2022 Census names API (v3), 123,733 names
+#   ie_cso_names.csv.gz        CSO PxStat VSA50/VSA60, counts summed 1964-2025
+BR_IBGE_SNAPSHOT = "br_ibge_2022_names.csv.gz"
+IE_CSO_SNAPSHOT = "ie_cso_names.csv.gz"
 
 # Official statistics from the Ministry of Public Security (China) annual
 # name reports, published via state media. Facts (name -> sex association)
@@ -386,18 +444,34 @@ def _load_china_mps() -> dict:
 
 
 def _download_to(url: str, dest: str, timeout: int = 300) -> bool:
-    """Download url to dest unless dest already exists and is non-empty."""
+    """Download url to dest unless dest already exists and is non-empty.
+
+    Writes to a .part file first and renames on success so a dropped
+    connection never leaves a truncated file that later runs trust.
+    """
     if os.path.exists(dest) and os.path.getsize(dest) > 0:
         return True
     os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
+    tmp = dest + ".part"
     try:
         req = urllib.request.Request(url, headers=_UA)
         with urllib.request.urlopen(req, timeout=timeout) as resp, \
-                open(dest, "wb") as out:
-            out.write(resp.read())
+                open(tmp, "wb") as out:
+            while True:
+                chunk = resp.read(1024 * 1024)
+                if not chunk:
+                    break
+                out.write(chunk)
+        if os.path.getsize(tmp) == 0:
+            raise IOError("empty response")
+        os.replace(tmp, dest)
         return True
     except Exception as e:
         print(f"WARNING: download failed for {url}: {e}")
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
         return False
 
 
@@ -572,6 +646,363 @@ def _load_poland_pesel() -> dict:
     return counts
 
 
+def _parse_int(value):
+    """Parse an integer cell, ignoring blanks, dashes and footnote markers."""
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return int(value)
+    text = str(value).strip().replace(",", "")
+    if not text:
+        return None
+    try:
+        return int(text)
+    except ValueError:
+        return None
+
+
+def _add_count(counts: dict, raw_name: str, girl: int, boy: int) -> None:
+    norm = normalize_name(raw_name)
+    if not norm or (girl <= 0 and boy <= 0):
+        return
+    bucket = counts.setdefault(norm, [0, 0])
+    bucket[0] += int(girl)
+    bucket[1] += int(boy)
+
+
+def _load_england_wales_ons() -> dict:
+    """ONS England and Wales baby names, 1996-2025 (official xlsx).
+
+    Two sheets (girls and boys) in wide format: one row per name, with a
+    rank/count pair per year. Counts below 3 are redacted as [x]. Counts are
+    summed across years for each name.
+    """
+    try:
+        import openpyxl
+    except ImportError:
+        print("WARNING: openpyxl not installed, skipping ONS source")
+        return {}
+
+    dest = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        "data", "raw", "ons_babynames_1996_2025.xlsx")
+    if not _download_to(UK_ONS_URL, dest, timeout=300):
+        return {}
+
+    counts: dict = {}
+    try:
+        wb = openpyxl.load_workbook(dest, read_only=True)
+    except Exception as e:
+        print(f"WARNING: cannot read ONS workbook: {e}")
+        return {}
+
+    for ws in wb.worksheets:
+        rows = ws.iter_rows(values_only=True)
+        first = next(rows, None)
+        title = " ".join(str(c) for c in (first or ()) if c is not None).lower()
+        is_girl = "baby girls" in title
+        is_boy = "baby boys" in title
+        if not (is_girl or is_boy):
+            continue
+        header = None
+        for row in rows:
+            if row and str(row[0]).strip() == "Name":
+                header = row
+                break
+        if header is None:
+            continue
+        count_cols = [j for j, h in enumerate(header)
+                      if isinstance(h, str) and h.strip().endswith("Count")]
+        for row in rows:
+            if not row or not row[0]:
+                continue
+            total = 0
+            for j in count_cols:
+                if j < len(row):
+                    c = _parse_int(row[j])
+                    if c:
+                        total += c
+            if total:
+                _add_count(counts, str(row[0]),
+                           total if is_girl else 0,
+                           total if is_boy else 0)
+    wb.close()
+    return counts
+
+
+def _load_scotland_nrs() -> dict:
+    """National Records of Scotland, all first forenames 1974-2025 (zip).
+
+    The archive holds full-list-1974-2025.csv with columns
+    Year,Sex,Name,Number,Rank after a short metadata preamble.
+    """
+    import csv
+    import io
+    import zipfile
+
+    dest = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        "data", "raw", "scotland_babynames_1974_2025.zip")
+    if not _download_to(UK_NRS_URL, dest, timeout=300):
+        return {}
+
+    counts: dict = {}
+    try:
+        with zipfile.ZipFile(dest) as zf:
+            members = [n for n in zf.namelist()
+                       if n.lower().endswith(".csv") and "full-list" in n.lower()]
+            if not members:
+                print("WARNING: Scotland zip has no full-list CSV")
+                return {}
+            text = zf.read(members[0]).decode("utf-8-sig", "replace")
+    except Exception as e:
+        print(f"WARNING: cannot read Scotland zip: {e}")
+        return {}
+
+    lines = text.splitlines()
+    start = next((i for i, line in enumerate(lines)
+                  if line.strip() == "Year,Sex,Name,Number,Rank"), None)
+    if start is None:
+        print("WARNING: Scotland CSV header not found")
+        return {}
+    for row in csv.reader(io.StringIO("\n".join(lines[start + 1:]))):
+        if len(row) < 4:
+            continue
+        sex = row[1].strip().lower()
+        if sex not in ("girl", "boy"):
+            continue
+        c = _parse_int(row[3])
+        if not c:
+            continue
+        _add_count(counts, row[2], c if sex == "girl" else 0,
+                   c if sex == "boy" else 0)
+    return counts
+
+
+def _load_northern_ireland_nisra() -> dict:
+    """NISRA Northern Ireland full first-forename lists, 1997-2025 (xlsx).
+
+    The boys and girls sheets lay out 29 year tables horizontally; each
+    year block is [Name, Number of Babies, Rank]. Counts are summed per name.
+    """
+    try:
+        import openpyxl
+    except ImportError:
+        print("WARNING: openpyxl not installed, skipping NISRA source")
+        return {}
+
+    dest = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        "data", "raw", "nisra_full_name_list_1997_2025.xlsx")
+    if not _download_to(UK_NISRA_URL, dest, timeout=300):
+        return {}
+
+    counts: dict = {}
+    try:
+        wb = openpyxl.load_workbook(dest, read_only=True)
+    except Exception as e:
+        print(f"WARNING: cannot read NISRA workbook: {e}")
+        return {}
+
+    year_name = re.compile(r"^\d{4}\s+Name$")
+    for ws in wb.worksheets:
+        rows = ws.iter_rows(values_only=True)
+        first = next(rows, None)
+        title = " ".join(str(c) for c in (first or ()) if c is not None).lower()
+        is_boy = "baby boys" in title
+        is_girl = "baby girls" in title
+        if not (is_boy or is_girl):
+            continue
+        header = None
+        for row in rows:
+            if row and sum(1 for c in row
+                           if isinstance(c, str) and year_name.match(c.strip())) >= 5:
+                header = row
+                break
+        if header is None:
+            continue
+        name_cols = [j for j, c in enumerate(header)
+                     if isinstance(c, str) and year_name.match(c.strip())]
+        for row in rows:
+            if not row:
+                continue
+            for j in name_cols:
+                if j >= len(row) or row[j] is None:
+                    continue
+                raw = str(row[j]).strip()
+                if not raw:
+                    continue
+                c = _parse_int(row[j + 1]) if j + 1 < len(row) else None
+                if c:
+                    _add_count(counts, raw, c if is_girl else 0,
+                               c if is_boy else 0)
+    wb.close()
+    return counts
+
+
+def _load_ireland_cso() -> dict:
+    """CSO Ireland babies' names, aggregated snapshot (official PxStat).
+
+    Snapshot columns: name, girl_count, boy_count; counts are the sum of the
+    yearly "names with 3 or more occurrences" tables VSA50/VSA60 (1964-2025).
+    """
+    import csv
+    import gzip
+
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        "data", IE_CSO_SNAPSHOT)
+    if not os.path.exists(path):
+        print(f"WARNING: missing Ireland snapshot: {path}")
+        return {}
+    counts: dict = {}
+    with gzip.open(path, "rt", encoding="utf-8", newline="") as fh:
+        for row in csv.DictReader(fh):
+            girl = _parse_int(row.get("girl_count")) or 0
+            boy = _parse_int(row.get("boy_count")) or 0
+            _add_count(counts, row.get("name", ""), girl, boy)
+    return counts
+
+
+def _load_finland_dvv() -> dict:
+    """DVV Finland forename statistics 2026-08-04 (official open xlsx).
+
+    Uses the "all forenames" sheets (Miehet kaikki / Naiset kaikki) with
+    counts of holders by recorded sex; names with fewer than 5 holders of
+    the same sex are withheld by the publisher.
+    """
+    try:
+        import openpyxl
+    except ImportError:
+        print("WARNING: openpyxl not installed, skipping Finland source")
+        return {}
+
+    dest = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        "data", "raw", "fi_etunimitilasto.xlsx")
+    if not _download_to(FI_DVV_URL, dest, timeout=300):
+        return {}
+
+    counts: dict = {}
+    try:
+        wb = openpyxl.load_workbook(dest, read_only=True)
+    except Exception as e:
+        print(f"WARNING: cannot read Finland workbook: {e}")
+        return {}
+    for sheet, is_boy in (("Miehet kaikki", True), ("Naiset kaikki", False)):
+        if sheet not in wb.sheetnames:
+            continue
+        ws = wb[sheet]
+        for i, row in enumerate(ws.iter_rows(values_only=True)):
+            if i == 0 or not row or not row[0]:
+                continue
+            c = _parse_int(row[1]) if len(row) > 1 else None
+            if c:
+                _add_count(counts, str(row[0]), 0 if is_boy else c,
+                           c if is_boy else 0)
+    wb.close()
+    return counts
+
+
+def _load_austria_statistik() -> dict:
+    """Statistik Austria first names of newborns 1984-2025 (official CSV).
+
+    Semicolon-separated rows: year;district;sex;normalized_name;count.
+    Sex 1 = male, 2 = female. Rows are summed over years and districts.
+    """
+    import csv
+
+    dest = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        "data", "raw", "at_vornamen_1984_2025.csv")
+    if not _download_to(AT_VORNAMEN_URL, dest, timeout=600):
+        return {}
+
+    counts: dict = {}
+    try:
+        with open(dest, encoding="utf-8-sig", newline="") as fh:
+            reader = csv.reader(fh, delimiter=";")
+            next(reader, None)  # header
+            for row in reader:
+                if len(row) < 5:
+                    continue
+                sex = row[2].strip()
+                if sex not in ("1", "2"):
+                    continue
+                c = _parse_int(row[4])
+                if not c:
+                    continue
+                raw = row[3].strip()
+                if not raw:
+                    continue
+                _add_count(counts, raw, c if sex == "2" else 0,
+                           c if sex == "1" else 0)
+    except Exception as e:
+        print(f"WARNING: cannot read Austria CSV: {e}")
+        return {}
+    return counts
+
+
+def _load_norway_ssb() -> dict:
+    """Statistics Norway table 10467, born persons by first name 1880-2025.
+
+    PxWebApi v2 CSV: first column is the name code (1 = girls' name,
+    2 = boys' name; underscores stand for spaces), the remaining columns
+    are yearly counts ('.' and '..' mean withheld). Counts are summed over
+    all years.
+    """
+    import csv
+
+    dest = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        "data", "raw", "no_ssb_10467.csv")
+    if not _download_to(NO_SSB_URL, dest, timeout=300):
+        return {}
+
+    counts: dict = {}
+    try:
+        with open(dest, encoding="iso-8859-1", newline="") as fh:
+            reader = csv.reader(fh)
+            header = next(reader, None)
+            if not header:
+                return {}
+            for row in reader:
+                if not row:
+                    continue
+                code = row[0].strip()
+                if not code or code[0] not in ("1", "2"):
+                    continue
+                raw = code[1:].replace("_", " ").strip()
+                total = 0
+                for value in row[1:]:
+                    c = _parse_int(value)
+                    if c:
+                        total += c
+                if total:
+                    _add_count(counts, raw, total if code[0] == "1" else 0,
+                               total if code[0] == "2" else 0)
+    except Exception as e:
+        print(f"WARNING: cannot read Norway CSV: {e}")
+        return {}
+    return counts
+
+
+def _load_brazil_ibge() -> dict:
+    """IBGE 2022 Census "Nomes no Brasil" snapshot (official names API).
+
+    Snapshot columns: name, girl_count, boy_count; counts are persons
+    reported in the 2022 Census ranking by recorded sex.
+    """
+    import csv
+    import gzip
+
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        "data", BR_IBGE_SNAPSHOT)
+    if not os.path.exists(path):
+        print(f"WARNING: missing Brazil snapshot: {path}")
+        return {}
+    counts: dict = {}
+    with gzip.open(path, "rt", encoding="utf-8", newline="") as fh:
+        for row in csv.DictReader(fh):
+            girl = _parse_int(row.get("girl_count")) or 0
+            boy = _parse_int(row.get("boy_count")) or 0
+            _add_count(counts, row.get("name", ""), girl, boy)
+    return counts
+
+
 def _weight_for(total: int) -> float:
     """Weight by frequency: names with 10k+ records get full weight."""
     w = min(1.0, max(0.05, (total + 1) ** 0.25 / 10.0))
@@ -594,6 +1025,14 @@ def main():
     sources["ES_INE"] = _load_spain_ine()
     sources["SE_ISOFF"] = _load_sweden_isof()
     sources["PL_PESEL"] = _load_poland_pesel()
+    sources["UK_ONS"] = _load_england_wales_ons()
+    sources["UK_NRS"] = _load_scotland_nrs()
+    sources["UK_NISRA"] = _load_northern_ireland_nisra()
+    sources["IE_CSO"] = _load_ireland_cso()
+    sources["FI_DVV"] = _load_finland_dvv()
+    sources["AT_STAT"] = _load_austria_statistik()
+    sources["NO_SSB"] = _load_norway_ssb()
+    sources["BR_IBGE"] = _load_brazil_ibge()
 
     for source, counts in sources.items():
         total_records = sum(g + b for g, b in counts.values())

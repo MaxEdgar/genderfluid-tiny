@@ -23,19 +23,43 @@
     },
     "PL_PESEL": {
       "unique_names": 58106
+    },
+    "UK_ONS": {
+      "unique_names": 39389
+    },
+    "UK_NRS": {
+      "unique_names": 5954
+    },
+    "UK_NISRA": {
+      "unique_names": 2915
+    },
+    "IE_CSO": {
+      "unique_names": 6304
+    },
+    "FI_DVV": {
+      "unique_names": 23532
+    },
+    "AT_STAT": {
+      "unique_names": 23938
+    },
+    "NO_SSB": {
+      "unique_names": 1969
+    },
+    "BR_IBGE": {
+      "unique_names": 123733
     }
   },
-  "unique_names_total": 209048,
-  "total_recorded_births": 1017255631,
+  "unique_names_total": 332685,
+  "total_recorded_births": 1251972003,
   "label_counts": {
-    "girl-associated": 111272,
-    "boy-associated": 87370,
-    "uncertain": 10406
+    "girl-associated": 177937,
+    "boy-associated": 139932,
+    "uncertain": 14816
   },
   "split_sizes": {
-    "train": 176373,
-    "validation": 16317,
-    "test": 16358
+    "train": 280289,
+    "validation": 26229,
+    "test": 26167
   },
   "association_threshold": 0.85
 }
