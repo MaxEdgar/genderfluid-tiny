@@ -72,9 +72,10 @@ on every dataset build. Their compact aggregates are committed in `data/`:
 Raw downloads (INSEE parquet, SSA zip, ONS/NRS/NISRA/FI/AT/NO files,
 Spain/Sweden/Poland files) are cached in `data/raw/` and are gitignored.
 
-In CI, the `prepare` job of `.github/workflows/train.yml` runs the fetcher
-on a GitHub runner before training, so the full official SSA national file
-is used whenever it is reachable from that network.
+In CI, the `prepare` job of `.github/workflows/train.yml` runs the same
+fetcher on a GitHub runner before training. ssa.gov also blocked scripted
+downloads from GitHub runners during the 2026-12 build, so the archive
+fallback is normally used there as well.
 
 ## Coverage limits
 
